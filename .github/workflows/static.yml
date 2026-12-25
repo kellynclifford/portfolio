@@ -1,0 +1,47 @@
+name: Publish Kelly Clifford Portfolio
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Extract portfolio
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p _extracted _site
+          unzip -q Kelly_Clifford_Website.zip -d _extracted
+          index="$(find _extracted -type f -name index.html -not -path '*/__MACOSX/*' | awk '{ print length, $0 }' | sort -n | cut -d' ' -f2- | head -n1)"
+          test -n "$index"
+          cp -a "$(dirname "$index")/." _site/
+          find _site -name __MACOSX -type d -prune -exec rm -rf {} +
+          find _site -name .DS_Store -type f -delete
+          touch _site/.nojekyll
+          test -f _site/index.html
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
